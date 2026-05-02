@@ -35,7 +35,7 @@ use crate::{
   event_loop::{ControlFlow, EventLoopClosed, EventLoopWindowTarget as RootELW},
   keyboard::ModifiersState,
   monitor::MonitorHandle as RootMonitorHandle,
-  platform_impl::platform::DEVICE_ID,
+  platform_impl::{platform::DEVICE_ID, wayland::header::WlHeader},
   window::{
     CursorIcon, Fullscreen, ProgressBarState, ResizeDirection, Theme, WindowId as RootWindowId,
   },
@@ -297,7 +297,12 @@ impl<T: 'static> EventLoop<T> {
     window_requests_rx.attach(Some(&context), move |(id, request)| {
       if let Some(window) = app_.window_by_id(id.0) {
         match request {
-          WindowRequest::Title(title) => window.set_title(&title),
+          WindowRequest::Title(title) => {
+            window.set_title(&title);
+            if is_wayland {
+              WlHeader::set_title(&window, &title);
+            }
+          }
           WindowRequest::Position((x, y)) => window.move_(x, y),
           WindowRequest::Size((w, h)) => window.resize(w, h),
           WindowRequest::SizeConstraints(constraints) => {

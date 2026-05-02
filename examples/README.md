@@ -9,6 +9,7 @@ Run the `cargo run --example <file_name>` to see how each example works.
 - `request_redraw_threaded`: same as request_redraw but multithreaded.
 - `request_redraw`: an event emitted when it's needed to redraw (when resizing window for example).
 - `timer`: an example that makes a timer which suspend the thread for some time.
+- `title_current_datetime`: updates the window title once per second with the current local date and time.
 - `window_run_return`: similar to run function of EventLoop, but accept non-move closures and returns control flow to the caller when exit.
 - `window_debug`: example that debugs with eprintln.
 

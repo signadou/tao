@@ -9,7 +9,7 @@ use std::{
 
 use core_graphics::base::CGFloat;
 use dispatch2::{DispatchQueue, DispatchQueueAttr};
-use objc2::{rc::autoreleasepool, Message};
+use objc2::{rc::autoreleasepool, runtime::Object, Message};
 use objc2_app_kit::{NSScreen, NSView, NSWindow, NSWindowStyleMask};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSSize, NSString};
 
@@ -17,6 +17,7 @@ use crate::{
   dpi::LogicalSize,
   platform_impl::platform::{
     ffi::{self, id, NO, YES},
+    view::{inset_traffic_lights, ViewState},
     window::SharedState,
   },
 };
@@ -218,13 +219,39 @@ pub unsafe fn make_key_and_order_front_sync(ns_window: &NSWindow) {
 
 // `setTitle:` isn't thread-safe. Calling it from another thread invalidates the
 // window drag regions, which throws an exception when not done in the main
-// thread
-pub unsafe fn set_title_async(ns_window: &NSWindow, title: String) {
+// thread.
+//
+// When the window uses a custom traffic-light inset, AppKit may relayout the
+// standard titlebar buttons after a title change. Reapply the stored inset on
+// the main thread, then queue another reapply after AppKit has had a chance to
+// finish any deferred titlebar layout.
+pub unsafe fn set_title_async(ns_window: &NSWindow, ns_view: &NSView, title: String) {
   let ns_window = MainThreadSafe(ns_window.retain());
+  let ns_view = MainThreadSafe(ns_view.retain());
   DispatchQueue::main().exec_async(move || {
     let title = NSString::from_str(&title);
     ns_window.setTitle(&title);
+
+    if let Some(position) = traffic_light_inset(&ns_view) {
+      inset_traffic_lights(&ns_window, position);
+
+      let ns_window = MainThreadSafe(ns_window.retain());
+      DispatchQueue::main().exec_async(move || {
+        inset_traffic_lights(&ns_window, position);
+      });
+    }
   });
+}
+
+unsafe fn traffic_light_inset(ns_view: &NSView) -> Option<crate::dpi::LogicalPosition<f64>> {
+  #[allow(deprecated)] // TODO: Use define_class!
+  let view_state = {
+    let ns_view: &Object = ns_view;
+    let state_ptr: *mut std::ffi::c_void = *ns_view.get_ivar("taoState");
+    &mut *(state_ptr as *mut ViewState)
+  };
+
+  view_state.traffic_light_inset
 }
 
 // `setFocus:` isn't thread-safe.

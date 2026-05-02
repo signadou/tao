@@ -1,4 +1,4 @@
-use gtk::{prelude::*, ApplicationWindow, EventBox, HeaderBar};
+use gtk::{glib::object::Cast, prelude::*, ApplicationWindow, EventBox, HeaderBar, Window};
 
 pub struct WlHeader;
 
@@ -18,6 +18,19 @@ impl WlHeader {
 
     window.set_titlebar(Some(&event_box));
     Self::connect_resize_window(&header, window);
+  }
+
+  pub fn set_title(window: &Window, title: &str) {
+    if let Some(titlebar) = window.titlebar() {
+      if let Ok(event_box) = titlebar.downcast::<EventBox>() {
+        if let Some(header) = event_box
+          .child()
+          .and_then(|child| child.downcast::<HeaderBar>().ok())
+        {
+          header.set_title(Some(title));
+        }
+      }
+    }
   }
 
   fn connect_resize_window(header: &HeaderBar, window: &ApplicationWindow) {
